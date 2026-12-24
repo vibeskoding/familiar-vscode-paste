@@ -7,7 +7,7 @@
 [![Marketplace version](https://vsmarketplacebadges.dev/version-short/vibeskoding.familiar-paste.svg)](https://marketplace.visualstudio.com/items?itemName=vibeskoding.familiar-paste)
 [![Marketplace installs](https://vsmarketplacebadges.dev/installs-short/vibeskoding.familiar-paste.svg)](https://marketplace.visualstudio.com/items?itemName=vibeskoding.familiar-paste)
 [![Open VSX](https://img.shields.io/open-vsx/v/vibeskoding/familiar-paste?label=Open%20VSX)](https://open-vsx.org/extension/vibeskoding/familiar-paste)
-[![License: MIT](https://img.shields.io/github/license/vibeskoding/familiar-vscode-paste)](LICENSE)
+[![License: MIT](https://img.shields.io/github/license/vibeskoding/familiar-vscode-paste?label=License)](LICENSE)
 [![Sponsor](https://img.shields.io/github/sponsors/ifundeasy?label=Sponsor)](https://github.com/sponsors/ifundeasy)
 
 ## What the paste key does
