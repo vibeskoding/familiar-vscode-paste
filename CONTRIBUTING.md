@@ -67,8 +67,8 @@ Maintainers only. GitHub Actions publishes from a `v*` tag (`.github/workflows/r
 ### One-time setup
 
 1. Visual Studio Marketplace: on [the publisher management page](https://marketplace.visualstudio.com/manage), choose the publisher `vibeskoding`, select **Trusted Publishing** and create a policy: repository owner `vibeskoding`, repository `familiar-vscode-paste`, workflow `release.yml`, environment `marketplace`.
-2. Open VSX: the first version needs an access token, stored as the secret `OVSX_PAT`. After it is live, add a trusted publisher for the same repository, workflow and environment at [Trusted Publishers](https://open-vsx.org/user-settings/trusted-publishers), then delete the secret.
-3. GitHub: create the environment `marketplace`.
+2. Open VSX: the first version needs an access token, stored as the secret `OVSX_PAT` before the first tag is pushed. After it is live, add a trusted publisher for the same repository, workflow and environment at [Trusted Publishers](https://open-vsx.org/user-settings/trusted-publishers), then delete the secret.
+3. GitHub: make the repository public (the README badges are checked in CI), create the environment `marketplace` and turn on private vulnerability reporting, which [SECURITY.md](SECURITY.md) relies on.
 
 ### Each release
 
@@ -77,7 +77,7 @@ Maintainers only. GitHub Actions publishes from a `v*` tag (`.github/workflows/r
 3. Merge to `main` and wait for the CI run on the merged commit (Ubuntu, macOS and Windows, Node 22) to be green.
 4. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 5. The workflow runs `gate`, `package`, `publish` and `release`. If Open VSX trusted publishing fails, `publish` falls back to `OVSX_PAT` when that secret exists.
-6. Verify the Marketplace page, the Open VSX page and the GitHub Release. After a partial failure, fix the cause and re-run the workflow.
+6. Verify the Marketplace page, the Open VSX page and the GitHub Release. If only Open VSX failed, fix the cause, open the run and re-run the single job **Publish to Marketplace and Open VSX**; GitHub then repeats the release job too. Do not use "Re-run failed jobs" (it repeats only the release job, with the old result) or "Re-run all jobs" (it stops because the version is already on the Marketplace).
 
 To rehearse without a tag, run the **Release** workflow by hand on a branch: a manual run never publishes.
 

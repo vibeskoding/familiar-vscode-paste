@@ -98,10 +98,14 @@ test("before the first publish the extension's own badge may not draw yet; after
   for (const badge of OWN_BADGES) {
     const readme = `${README}![v](${badge})`;
     const broken = { [badge]: svg('extension not found') };
+    const onBoth = { [MARKETPLACE]: PUBLISHED, 'https://open-vsx.org/': { status: 200, type: '', body: '{}' } };
     const before = await check({ release: true, readme, answers: { ...broken, [MARKETPLACE]: listed() } });
     assert.deepEqual([before.problems.length, before.warnings.length], [0, 1], badge);
-    oneProblem(await check({ readme, answers: broken }), /draws "not found"/);
+    oneProblem(await check({ readme, answers: { ...broken, ...onBoth } }), /draws "not found"/);
   }
+  const readme = `${README}![v](${OWN_BADGES[1]})`;
+  const onlyMarketplace = await check({ readme, answers: { [OWN_BADGES[1]]: svg('not found') } });
+  assert.deepEqual([onlyMarketplace.problems.length, onlyMarketplace.warnings.length], [0, 1], 'Open VSX still has its first publish ahead');
   const other = await check({ readme: `${README}![b](${BADGE})`, answers: { [BADGE]: svg('not found'), [MARKETPLACE]: listed() } });
   oneProblem(other, /draws "not found"/);
 });

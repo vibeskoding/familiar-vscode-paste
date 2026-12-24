@@ -82,8 +82,9 @@ Never hard-code an absolute path of this checkout in any file; the folder may be
 - **Left out: the release-candidate-to-1.0.0 guard of `familiar-vscode` (`tools/release/rc-to-final.js`). Add it, with its
   tests and its step in the `gate` job, before releasing 1.0.0.** Nothing here checks that 1.0.0 equals its last candidate.
 - One-time setup (owner): Marketplace publisher `vibeskoding` → Trusted Publishing → policy for owner `vibeskoding`,
-  repo `familiar-vscode-paste`, workflow `release.yml`, environment `marketplace`; GitHub environment `marketplace`; Open VSX
-  namespace `vibeskoding` with a token in `OVSX_PAT` for the first version only, then a trusted publisher at
+  repo `familiar-vscode-paste`, workflow `release.yml`, environment `marketplace`; GitHub environment `marketplace` and private
+  vulnerability reporting (`SECURITY.md` relies on it); Open VSX
+  namespace `vibeskoding` with a token in `OVSX_PAT`, set before the first tag, for the first version only, then a trusted publisher at
   https://open-vsx.org/user-settings/trusted-publishers (same repo, workflow, environment) and delete `OVSX_PAT`.
 - Every third-party action is pinned to a full commit SHA with its version in a comment; permissions are least privilege.
 
@@ -93,7 +94,10 @@ Release procedure (only with the owner's go):
 1. One commit: the version bump and the dated CHANGELOG heading. Open a PR to `main`; merge once CI is green.
 2. Wait until the `main` push run of `ci.yml` on the merged commit is green, then tag it `vX.Y.Z` and push the tag.
 3. Watch the Release run; approve the `marketplace` environment if reviewers are set. Verify the Marketplace, Open VSX and
-   the GitHub Release. After a partial failure, re-run the failed jobs; never move or reuse a tag.
+   the GitHub Release. If only Open VSX failed, fix
+   the cause and re-run the single job **Publish to Marketplace and Open VSX** (GitHub then repeats `release` too): "Re-run failed
+   jobs" repeats only `release` with the old result, and "Re-run all jobs" stops because the version is already on the
+   Marketplace. Never move or reuse a tag.
 
 ## Reserved names
 | Name | Use |

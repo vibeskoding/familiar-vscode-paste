@@ -1,6 +1,6 @@
 # Remote clipboard bridge (clipbridge)
 
-This setup makes image paste and selection copy work when your terminal program runs on a **remote host over SSH**. The example program is Claude Code; the target is VS Code Remote-SSH.
+This setup makes image paste and selection copy work when your terminal program runs on a **remote host over SSH**. The example program is Claude Code; the target is Visual Studio Code with Remote-SSH.
 
 **Paste a screenshot from your machine:**
 - Without the bridge: Ctrl+V hangs on "Pasting..." or says "No image found".
@@ -169,12 +169,12 @@ In Claude Code:
 
 ## Security notes
 
-- **What the server can do on your machine:** list, read and replace your clipboard, and nothing else.
-  - The dedicated key only runs `clipbridge-serve` (`restrict,command=`), and only from the server's address (`from=`).
+- **What the dedicated key can do on your machine:** list, read and replace your clipboard, and nothing else.
+  - The dedicated key only runs `clipbridge-serve` (`restrict,command=`), and only from the server's address (`from=`). `install.sh --setup-client` always sets that address; with `install-client.sh` you must pass `--from`, otherwise the key works from any address.
   - A compromised server cannot get a shell, forward ports or read files through it.
 - **When:** whenever the server can reach your machine. The key does not know about `clip-route`. The routing rules only decide which clipboard legitimate programs use, they don't limit the key.
-  - If the server ever becomes untrusted, remove the `clipbridge-serve` line from `~/.ssh/authorized_keys` on your machine, or run `bridge/uninstall.sh --client` from the server.
-- `--setup-client` needs your normal SSH access to your machine once. If you never want the server to hold such access, use `install-client.sh` on your machine instead.
+  - If the server ever becomes untrusted, act on **your machine**, not from the server: run `sh bridge/install-client.sh --uninstall` there, then end the SSH connections the server still has open to it (for example by restarting your machine). Removing the key does not close a connection that is already open.
+- **`--setup-client` needs normal, passwordless SSH from the server to your machine once.** That access is not limited to the clipboard: while it exists, a compromised server can get a shell on your machine with it. Remove it after the setup if you do not need it, or never grant it and use `install-client.sh` on your machine instead.
 - **Rule 2 is off by default.** When on, any process of your user on the server that has the desktop environment can use your clipboard while the server's desktop is idle and your machine is connected.
 - Nothing is kept. Clipboard data only flows through the SSH channel when a tool is called; a `set` request is held in a temporary file on your machine that is deleted when the request ends.
 

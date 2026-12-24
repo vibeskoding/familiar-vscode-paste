@@ -35,6 +35,6 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Familiar Paste version, VS Code version (Help > About), operating system, and local, Remote-SSH, WSL or dev container.
+      description: Familiar Paste version, Visual Studio Code version (Help > About), operating system, and local, Remote-SSH, WSL or dev container.
     validations:
       required: true

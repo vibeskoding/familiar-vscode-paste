@@ -17,6 +17,8 @@ test('identity: id, display name, engine and UI side', () => {
   assert.equal(MANIFEST.displayName, 'Familiar Paste');
   assert.equal(MANIFEST.engines.vscode, '^1.94.0');
   assert.deepEqual(MANIFEST.extensionKind, ['ui']);
+  assert.deepEqual(MANIFEST.activationEvents, ['onStartupFinished'], 'the terminal setting must be written before the first key press');
+  assert.equal(MANIFEST.capabilities.untrustedWorkspaces.supported, true, 'the paste key works in Restricted Mode');
   assert.equal(MANIFEST.dependencies, undefined, 'no runtime dependencies');
 });
 

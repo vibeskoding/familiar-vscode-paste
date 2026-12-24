@@ -13,7 +13,7 @@
 #                     off by default, see docs/remote-clipboard.md before enabling
 #   --idle-ms N       desktop-idle threshold for rule 2 (default 4000)
 #   --ssh-port N      port this server's sshd listens on (default 22)
-#   --key PATH        dedicated key (default ~/.ssh/clipbridge_ed25519; created if missing)
+#   --key PATH        dedicated key (default ~/.ssh/clipbridge_ed25519; created if missing; never a key you use elsewhere)
 #   --prefix DIR      where to install the shims (default ~/.local/bin)
 #   --force           overwrite existing non-clipbridge files of the same name
 set -eu

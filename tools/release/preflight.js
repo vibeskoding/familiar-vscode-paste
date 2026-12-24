@@ -47,9 +47,9 @@ async function marketplace(id, get) {
   return ext ? { displayName: ext.displayName, versions: ext.versions.map((v) => v.version) } : null;
 }
 
-/** True when this version is already on Open VSX. */
-async function onOpenVsx({ publisher, name, version }, get) {
-  const { status } = await get(`https://open-vsx.org/api/${publisher}/${name}/${version}`);
+/** True when Open VSX lists `item`: "publisher/name" for the extension, "publisher/name/version" for one version. */
+async function onOpenVsx(item, get) {
+  const { status } = await get(`https://open-vsx.org/api/${item}`);
   if (status !== 200 && status !== 404) throw new Error(`Open VSX answers ${status}`);
   return status === 200;
 }
@@ -108,11 +108,16 @@ async function preflight({ root, release, allowedDisplayName, get = httpGet }) {
   const manifest = JSON.parse(read('package.json'));
   const id = `${manifest.publisher}.${manifest.name}`;
   const report = createReport(release);
+  const slug = `${manifest.publisher}/${manifest.name}`;
+  // Names in the badge URLs that may have nothing to draw yet; each registry has its own first publish and its own spelling.
+  const pending = [];
   let published;
   try {
     published = await marketplace(id, get);
+    if (!published) pending.push(id);
+    if (!await onOpenVsx(slug, get)) pending.push(slug);
     if (release && published?.versions.includes(manifest.version)) report.fail(`version ${manifest.version} is already on the Marketplace`);
-    if (release && await onOpenVsx(manifest, get)) report.fail(`version ${manifest.version} is already on Open VSX`);
+    if (release && await onOpenVsx(`${slug}/${manifest.version}`, get)) report.fail(`version ${manifest.version} is already on Open VSX`);
   } catch (e) {
     report.unreachable(`the Marketplace or Open VSX could not be asked: ${e.message}`);
   }
@@ -124,8 +129,6 @@ async function preflight({ root, release, allowedDisplayName, get = httpGet }) {
       report.fail(e.message);
     }
   }
-  // Before the first publish the badges of the extension itself have nothing to draw yet; badge URLs write the id in both ways.
-  const pending = published === null ? [id, `${manifest.publisher}/${manifest.name}`] : [];
   await checkReadme(read('README.md'), { root, pending, get, report });
   return { id, version: manifest.version, problems: report.problems, warnings: report.warnings };
 }

@@ -387,9 +387,10 @@ jobs:
 
       # Without this, a failed Open VSX publish with no fallback token would
       # leave the run green. The Marketplace publish and the Release are done by
-      # now, so a re-run only repeats the missing step.
+      # now. Re-running the publish job repeats only the missing step
+      # (--skip-duplicate) and then this job.
       - name: Fail the run if Open VSX was not published
         if: needs.publish.outputs.openvsx != 'published'
         run: |
-          echo "::error::Open VSX was not published: trusted publishing failed and the OVSX_PAT fallback did not publish. Fix the Open VSX trusted publisher (or set OVSX_PAT for the first publish) and re-run this workflow."
+          echo "::error::Open VSX was not published: trusted publishing failed and the OVSX_PAT fallback did not publish. Fix the Open VSX trusted publisher (or set OVSX_PAT for the first publish), then re-run the single job 'Publish to Marketplace and Open VSX', not the failed jobs and not all jobs."
           exit 1

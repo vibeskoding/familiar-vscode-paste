@@ -22,7 +22,7 @@ Steps: [Move from Smart Terminal Paste](https://github.com/vibeskoding/familiar-
 ### Added
 
 - An icon.
-- Works in Restricted Mode: the extension reads nothing from the workspace folder.
+- Works in Restricted Mode: the extension runs nothing from the workspace folder.
 - With `familiarPaste.autoConfigure` on, the old `smartTerminalPaste.paste` entry is removed from `terminal.integrated.commandsToSkipShell` once the old extension is no longer installed or is disabled.
 
 ### Unchanged

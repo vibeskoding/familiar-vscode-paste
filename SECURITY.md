@@ -9,7 +9,7 @@ Please do not open a public issue for a security problem.
 1. **Preferred:** use GitHub private vulnerability reporting. Open the repository's **Security** tab, choose **Report a vulnerability**, and fill in the form: https://github.com/vibeskoding/familiar-vscode-paste/security/advisories/new
 2. **Fallback:** email ifundeasy@gmail.com with "Familiar Paste security" in the subject.
 
-Include the Familiar Paste version, VS Code version, OS, steps to reproduce and the impact. Do not include real clipboard contents, keys or credentials; redact them.
+Include the Familiar Paste version, Visual Studio Code version, OS, steps to reproduce and the impact. Do not include real clipboard contents, keys or credentials; redact them.
 
 We aim to acknowledge a report within 7 days and to tell you the plan within 30 days. These are goals, not guarantees.
 
