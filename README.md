@@ -1,90 +1,64 @@
-# Smart Terminal Paste
+<img src="media/icon.png" alt="Familiar Paste icon: a black cat with green eyes in front of an amber clipboard" width="96" height="96">
 
-One paste key for the VS Code integrated terminal on Linux, macOS and Windows. It pastes text, and it pastes images too.
+# Familiar Paste
 
-| Clipboard holds | What the paste key does in the terminal |
+**One paste key for the terminal in Visual Studio Code. Text pastes, and so do screenshots.**
+
+[![Marketplace version](https://vsmarketplacebadges.dev/version-short/vibeskoding.familiar-paste.svg)](https://marketplace.visualstudio.com/items?itemName=vibeskoding.familiar-paste)
+[![Marketplace installs](https://vsmarketplacebadges.dev/installs-short/vibeskoding.familiar-paste.svg)](https://marketplace.visualstudio.com/items?itemName=vibeskoding.familiar-paste)
+[![Open VSX](https://img.shields.io/open-vsx/v/vibeskoding/familiar-paste?label=Open%20VSX)](https://open-vsx.org/extension/vibeskoding/familiar-paste)
+[![License: MIT](https://img.shields.io/github/license/vibeskoding/familiar-vscode-paste)](LICENSE)
+[![Sponsor](https://img.shields.io/github/sponsors/ifundeasy?label=Sponsor)](https://github.com/sponsors/ifundeasy)
+
+## What the paste key does
+
+Some terminal programs, such as [Claude Code](https://code.claude.com/docs/en/interactive-mode), paste images with a key of their own. Familiar Paste lets you use one key for both.
+
+| Your clipboard holds | When you press the paste key in the terminal |
 |---|---|
-| Text | Normal terminal paste (bracketed paste) |
-| No text, e.g. a screenshot | Sends the program's image-paste key, so the program pastes the image |
+| Text | It is pasted, as with the normal terminal paste. |
+| No text, for example a screenshot | The program gets its image-paste key, so it pastes the image. |
 
-## Keys per OS
+The paste key is **Ctrl+V** on Linux and Windows and **Cmd+V** on macOS.
 
-| VS Code window | Paste key | Image-paste key sent when the clipboard holds no text |
-|---|---|---|
-| Linux, local | Ctrl+V | Ctrl+V |
-| macOS, local | Cmd+V | Ctrl+V |
-| Windows, local | Ctrl+V | Alt+V |
-| Any OS, remote window (Remote-SSH, WSL, dev container) | Ctrl+V (Cmd+V on macOS) | Ctrl+V |
+## Try it in 3 steps
 
-The image-paste key follows where the program runs, because [Claude Code](https://code.claude.com/docs/en/interactive-mode) pastes images with Ctrl+V on Linux and macOS and with Alt+V on Windows (WSL accepts both). A remote window is assumed to run the program on Linux. To force one key, set `smartTerminalPaste.imagePasteKey` to `ctrl+v` or `alt+v` (default `auto`).
+1. Install Familiar Paste from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=vibeskoding.familiar-paste) or [Open VSX](https://open-vsx.org/extension/vibeskoding/familiar-paste).
+2. Start your program in the integrated terminal.
+3. Copy some text or take a screenshot to the clipboard, then press the paste key.
 
-## Why
+You need Visual Studio Code 1.94 or newer. On first start the extension adds its command to the user setting `terminal.integrated.commandsToSkipShell`, so that the key reaches it instead of the shell; you can [turn that off](https://github.com/vibeskoding/familiar-vscode-paste/blob/main/docs/guide.md#the-terminal-setting-it-changes).
 
-Some terminal programs bind **image paste** to a key of their own. One is [Claude Code](https://code.claude.com): its Ctrl+V on Linux reads only an image from the clipboard, so with text in the clipboard it inserts nothing. You end up with two keys, one for text (Ctrl+Shift+V, Cmd+V) and one for images.
+Coming from Smart Terminal Paste? [Uninstall it and rename your settings](https://github.com/vibeskoding/familiar-vscode-paste/blob/main/docs/guide.md#move-from-smart-terminal-paste).
 
-This extension decides on the VS Code side, where the clipboard lives. Text goes in as a paste. Otherwise the image-paste key is forwarded so the program can paste the image.
+## Works where you do
 
-## Install
+Linux, macOS and Windows, also in remote windows such as Remote-SSH. A person has used it on Linux over Remote-SSH. **macOS and Windows are covered by unit tests only, not yet by a person on a real machine**, so [test reports are welcome](https://github.com/vibeskoding/familiar-vscode-paste/issues/new?template=platform-test-report.yml).
 
-Download the `.vsix` from [Releases](https://github.com/ifundeasy/vscode-smart-terminal-paste/releases), then run:
+Over SSH, a program on the server cannot see the image on your machine. An optional [clipboard bridge](https://github.com/vibeskoding/familiar-vscode-paste/blob/main/docs/remote-clipboard.md) solves that; it needs a Linux server and a Linux desktop.
 
-```sh
-code --install-extension smart-terminal-paste-0.3.0.vsix
-```
+## Privacy
 
-Then reload the window: Command Palette → **Developer: Reload Window**.
-
-On first start the extension adds `smartTerminalPaste.paste` to `terminal.integrated.commandsToSkipShell` in your user settings. Without that entry the terminal consumes Ctrl+V before any extension sees it. To manage that setting yourself, turn off `smartTerminalPaste.autoConfigure`.
-
-## Settings
-
-| Setting | Default | What |
-|---|---|---|
-| `smartTerminalPaste.imagePasteKey` | `auto` | Key sent when the clipboard holds no text: `auto` (see the table above), `ctrl+v` or `alt+v` |
-| `smartTerminalPaste.autoConfigure` | `true` | Add the command to `terminal.integrated.commandsToSkipShell` on startup |
-
-## Remote windows (Remote-SSH, containers)
-
-The extension runs on the **UI side** (`extensionKind: ui`), so it always reads the clipboard of the machine in front of you, also in remote windows:
-
-- **Text** is pasted into the remote terminal directly.
-- **Images** reach the remote program only as the image-paste keystroke. That program then reads the clipboard of the machine it runs on, which is the remote host, not yours.
-
-For image paste **and** selection copy across SSH, install the server-side bridge from this repo. The bridge needs a **Linux** server and a **Linux desktop** as the client; macOS and Windows clients are not supported yet. The extension itself also supports macOS and Windows (see Limitations). **[docs/remote-clipboard.md](docs/remote-clipboard.md)** is the full tutorial: how it works, requirements, client and server setup, verification, troubleshooting, security and uninstall.
-
-```sh
-# on the SSH server
-sh bridge/install.sh --host <your-machine> --client-ip <your-ip-as-seen-by-the-server> --setup-client
-```
-
-## Repository layout
-
-| Path | What |
+| | |
 |---|---|
-| `extension.js`, `paste-key.js`, `package.json` | the VS Code extension (runs on your machine) |
-| `test/` | unit tests for the key choice: `node --test` |
-| `bridge/` | clipboard bridge: server shims (`xclip` / `wl-paste` / `wl-copy`, `clip-route`, `clipbridge-ssh`), client forced command (`clipbridge-serve`), `install.sh` / `install-client.sh` / `uninstall.sh`, `config.example` |
-| `docs/remote-clipboard.md` | setup tutorial for the bridge |
-| `scripts/package.py` | builds the `.vsix` with no dependencies |
+| **What it reads** | The text of your clipboard, only when the paste command runs: you press the paste key or pick it in the Command Palette. |
+| **What it sends** | Nothing over the network. No telemetry and no network calls of its own. |
+| **What it changes** | One entry in your `terminal.integrated.commandsToSkipShell` user setting. |
 
-## Limitations
+The optional clipboard bridge is a separate set of scripts that you install yourself; it moves clipboard data between your machine and your server over SSH.
 
-- **macOS and Windows** are covered by unit tests of the key choice but have not been tested on real machines yet. Reports are welcome.
-- A remote window is assumed to run the program on Linux. For a remote Windows host, set `smartTerminalPaste.imagePasteKey` to `alt+v`.
-- A **local** Windows window sends Alt+V. If you run `ssh linux-host` inside that terminal and start Claude Code there, it expects Ctrl+V: set `smartTerminalPaste.imagePasteKey` to `ctrl+v`.
-- When the clipboard holds both text and an image (for example an image copied from a browser together with its alt text), the text is pasted.
-- In a plain shell, an image in the clipboard sends the image-paste key to the shell: Ctrl+V is "quoted insert" in zsh/bash (also after Cmd+V on macOS), and on Windows Alt+V reaches a program like vim as Esc followed by `v`.
+## Familiar family
 
-## Build
+[Familiar](https://github.com/vibeskoding/familiar-vscode) is a chat panel and session sidebar for Claude Code: close the tab, and the work goes on. Get it on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=vibeskoding.familiar). Each extension works without the other.
 
-The build needs no dependencies, only the Python standard library:
+## Learn more
 
-```sh
-python3 scripts/package.py   # -> dist/smart-terminal-paste-<version>.vsix
-```
+- [Guide](https://github.com/vibeskoding/familiar-vscode-paste/blob/main/docs/guide.md): keys per operating system, [settings](https://github.com/vibeskoding/familiar-vscode-paste/blob/main/docs/guide.md#settings), limitations and troubleshooting
+- [Clipboard bridge for SSH](https://github.com/vibeskoding/familiar-vscode-paste/blob/main/docs/remote-clipboard.md) and the [changelog](CHANGELOG.md)
+- [Support](SUPPORT.md), [security](SECURITY.md), [contributing](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md). Bugs and ideas: [GitHub issues](https://github.com/vibeskoding/familiar-vscode-paste/issues)
 
-The official tool works too: `npx @vscode/vsce package`.
+Free and [MIT](LICENSE) licensed, copyright Vibeskoding. Sponsoring is optional: [GitHub Sponsors](https://github.com/sponsors/ifundeasy) or [Saweria](https://saweria.co/ifundeasy).
 
-## License
+## Disclaimer
 
-[MIT](LICENSE)
+Familiar Paste is an independent, unofficial extension. It is not affiliated with, endorsed by, or sponsored by Anthropic. Claude and Claude Code are trademarks of Anthropic PBC.

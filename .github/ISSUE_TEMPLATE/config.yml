@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or help (Marketplace Q&A)
+    url: https://marketplace.visualstudio.com/items?itemName=vibeskoding.familiar-paste&ssr=false#qna
+    about: Ask usage questions here.
+  - name: Report a security vulnerability
+    url: https://github.com/vibeskoding/familiar-vscode-paste/blob/main/SECURITY.md
+    about: Please do not file security problems as public issues.

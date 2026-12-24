@@ -1,0 +1,50 @@
+name: Platform test report
+description: Report the result of a short manual test on macOS or Windows (or Linux)
+title: "Platform test: <macOS | Windows | Linux>"
+labels: ["platform-test"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing. macOS and Windows are covered by unit tests only; this report helps close that gap. Use harmless test text and a test screenshot, and remove private text from anything you paste.
+  - type: input
+    id: versions
+    attributes:
+      label: Familiar Paste and Visual Studio Code versions
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: Operating system and version
+      placeholder: "for example macOS 15 on Apple silicon, or Windows 11 24H2"
+    validations:
+      required: true
+  - type: dropdown
+    id: remote
+    attributes:
+      label: Where does VS Code run the workspace?
+      options: [Local, Remote-SSH, WSL, Other]
+    validations:
+      required: true
+  - type: input
+    id: program
+    attributes:
+      label: Program in the terminal and its version
+      placeholder: "for example the output of claude --version"
+  - type: checkboxes
+    id: journey
+    attributes:
+      label: What worked
+      description: Leave a box empty and explain below when a step failed or you skipped it.
+      options:
+        - label: "Text: the paste key pastes text into the terminal"
+        - label: "Image: with a screenshot on the clipboard, the paste key makes the program attach the image"
+        - label: "Setup: familiarPaste.paste is in terminal.integrated.commandsToSkipShell after the first start"
+  - type: textarea
+    id: details
+    attributes:
+      label: What failed, was skipped or looked wrong
+      description: Say "all passed" if nothing went wrong.
+    validations:
+      required: true

@@ -1,0 +1,40 @@
+name: Bug report
+description: Something in Familiar Paste does not work as documented
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please remove secrets, clipboard contents and private text from anything you add. Security problems go through SECURITY.md, not here.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - "Pasting text"
+        - "Pasting an image"
+        - "Terminal settings (commandsToSkipShell)"
+        - "Clipboard bridge (SSH)"
+        - "Something else"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you did, and which program was running in the terminal.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Familiar Paste version, VS Code version (Help > About), operating system, and local, Remote-SSH, WSL or dev container.
+    validations:
+      required: true
