@@ -1,0 +1,396 @@
+# Release: runs when a tag like v0.1.0 is pushed. Tokenless: no registry token
+# is stored for the normal path, publishing uses GitHub OIDC trusted publishing.
+# 1. gate:    decides whether this tag may ship, before anything is built.
+#             It checks that the tag equals "v" + package.json version, that
+#             the commit is on main, which Marketplace channel the CHANGELOG
+#             heading selects (a " - pre-release: <label>" suffix means the
+#             pre-release channel, see tools/release/channel.js), and that
+#             ci.yml is green on this commit (tools/release/ci-gate.js). Read
+#             access to Actions runs and the repository only; it waits up to
+#             20 minutes for a CI run that is still going.
+# 2. package: runs the tests, packages familiar-paste-<version>.vsix once
+#             (with --pre-release for the pre-release channel) and extracts
+#             the release notes from CHANGELOG.md. Nothing is published if
+#             this fails. Read-only token, no id-token.
+# 3. publish: downloads that same .vsix and publishes it to the VS Code
+#             Marketplace (vsce --oidc) and Open VSX (ovsx --trusted-publishing)
+#             with the tools pinned in tools/release/package-lock.json. Only
+#             id-token: write, no write access to the repository.
+# 4. release: creates the GitHub Release (marked pre-release for the
+#             pre-release channel). Only contents: write, and it runs no npm,
+#             npx or node.
+# Dry run: a manual dispatch (Actions, Run workflow, any branch) runs gate and
+# package only, with no tag: the version comes from package.json and the channel
+# from its CHANGELOG entry, the tag and on-main checks are skipped, and the CI
+# check reports its verdict without failing on it. publish and release never run
+# on a dispatch, so no environment, no id-token and no write access is requested.
+# The .vsix is built once and reused; nothing is rebuilt. The pre-release flag
+# is part of the .vsix (a manifest property both registries read); vsce publish
+# --pre-release only checks it, and ovsx ignores the flag for a built .vsix.
+#
+# One-time setup outside the repo (see CLAUDE.md, "CI and release"):
+#   Marketplace trusted-publishing policy and Open VSX trusted publisher, both
+#   for vibeskoding/familiar-vscode-paste, workflow release.yml, environment marketplace.
+# Secrets: none required. OVSX_PAT is an optional fallback used only when Open
+# VSX trusted publishing fails (Open VSX needs a token for the very first
+# publish of an extension). Never set VSCE_PAT or OVSX_PAT at job level: a PAT
+# in the environment takes precedence over trusted publishing.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  # Dry run, see above. Cannot publish: the publish and release jobs run on push only.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never run two releases at once and never cancel one that is publishing. A dry
+# run has its own group, so it can neither delay nor replace a real release.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'release' || format('release-dry-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Gate (tag, channel, CI)
+    runs-on: ubuntu-latest
+    # Up to 20 minutes of waiting for CI (--timeout-s below), plus the checkout and the checks.
+    timeout-minutes: 25
+    # actions: read lets the gate list the ci.yml runs of this commit; contents:
+    # read is for the checkout. Nothing here can write.
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      # From channel.js, which prints it only after the version and its CHANGELOG heading passed.
+      version: ${{ steps.channel.outputs.version }}
+      prerelease: ${{ steps.channel.outputs.prerelease }}
+      label: ${{ steps.channel.outputs.label }}
+      title: ${{ steps.channel.outputs.title }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history: needed for the "tag is on main" check.
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.x
+          package-manager-cache: false
+
+      # The version is checked with the parser of channel.js before anything
+      # else uses it: a value that is not plain major.minor.patch fails here
+      # and is never echoed. The job output `version` comes from the channel
+      # step below, after its own checks; this step writes no output.
+      # On a dispatch there is no tag: the version is package.json's.
+      - name: Verify package.json version and that the tag matches it
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! version="$(node -p "require('./tools/release/channel').parseVersion(require('./package.json').version).join('.')" 2>/dev/null)"; then
+            echo "::error::The version in package.json is not plain major.minor.patch, the only form the Marketplace takes."
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" != "push" ]; then
+            echo "Dry run: no tag to check, version ${version} comes from package.json."
+          elif [ "$TAG" != "v${version}" ]; then
+            echo "::error::Tag '${TAG}' does not match package.json version '${version}' (expected 'v${version}'). Delete the tag, fix the version, and tag again."
+            exit 1
+          fi
+
+      # A tag on an unmerged branch must never publish.
+      - name: Verify the tagged commit is on main
+        if: github.event_name == 'push'
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Commit ${GITHUB_SHA} is not on main. Merge the release commit to main first, then delete this tag and tag the merged commit."
+            exit 1
+          fi
+
+      # The CHANGELOG heading of this version selects the channel: a plain dated
+      # heading is a regular release, "- pre-release: <label>" the pre-release
+      # channel. Refuses a marker on >= 1.0.0 or < 0.7.0, a version 0.7.0 to
+      # (below 1.0.0) without the marker, a missing or malformed heading.
+      - name: Resolve and check the release channel
+        id: channel
+        run: node tools/release/channel.js >> "$GITHUB_OUTPUT"
+
+      # Rule (details in tools/release/ci-gate.js): no ci.yml run of this
+      # commit unfinished, a green push run on main, and no ci.yml run that
+      # failed after it. Waits up to 20 minutes (a CI job may take 10, plus the
+      # queue for a macOS runner), then fails.
+      - name: Require a green CI run on this commit
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release/ci-gate.js --sha "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --timeout-s 1200
+
+      # Dry run: the same query once, reported as a notice or warning. It still
+      # fails when the runs cannot be read, which shows a token problem early.
+      - name: Report the CI verdict for this commit (dry run)
+        if: github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release/ci-gate.js --sha "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --dry
+
+  package:
+    name: Verify, test and package
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
+      PRERELEASE: ${{ needs.gate.outputs.prerelease }}
+      LABEL: ${{ needs.gate.outputs.label }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.x
+          package-manager-cache: false
+
+      - name: Extract release notes from CHANGELOG.md
+        env:
+          OUT_DIR: ${{ runner.temp }}/release
+        run: |
+          # Outside the workspace, so the notes cannot end up inside the .vsix.
+          mkdir -p "$OUT_DIR"
+          # Print the "## [<version>]" section up to the next "## " heading,
+          # leaving out the link reference definitions at the end of the file.
+          # The match is on the prefix, so a " - pre-release: <label>" suffix is fine.
+          awk -v header="## [${VERSION}]" '
+            index($0, header) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found && /^\[[^]]+\]: / { next }
+            found { print }
+          ' CHANGELOG.md > "$OUT_DIR/notes.md"
+          if ! grep -q '[^[:space:]]' "$OUT_DIR/notes.md"; then
+            echo "::error::CHANGELOG.md has no non-empty '## [${VERSION}]' section. Add it before tagging."
+            exit 1
+          fi
+          if [ "$PRERELEASE" = "true" ]; then
+            { printf '> **Pre-release: %s.** Published on the Marketplace and Open VSX pre-release channel; the regular channel is unchanged.\n' "$LABEL"; cat "$OUT_DIR/notes.md"; } > "$OUT_DIR/notes.tmp"
+            mv "$OUT_DIR/notes.tmp" "$OUT_DIR/notes.md"
+          fi
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      # vsce comes from the committed lockfile, not from an unpinned npx fetch.
+      # Install scripts are off (only @vscode/vsce-sign has one; packaging does
+      # not need it). It is run through node because .bin/vsce is a shim on Windows.
+      - name: Install packaging tool
+        run: npm ci --ignore-scripts --prefix tools/release
+
+      # test/smoke loads dist/extension.js, so build first.
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
+      # Also checks that this version is not published yet and has a dated CHANGELOG entry; a failure stops the release
+      # before anything is published.
+      - name: Release preflight
+        env:
+          FAMILIAR_PASTE_PREFLIGHT_RELEASE: '1'
+        run: npm run preflight
+
+      # --pre-release is a packaging flag: it writes the property
+      # Microsoft.VisualStudio.Code.PreRelease into the .vsix, which is what the
+      # Marketplace and Open VSX read. The check after it proves the file matches
+      # the channel the gate resolved.
+      - name: Package
+        env:
+          OUT_DIR: ${{ runner.temp }}/release
+        run: |
+          vsix="${OUT_DIR}/familiar-paste-${VERSION}.vsix"
+          args=()
+          if [ "$PRERELEASE" = "true" ]; then args+=(--pre-release); fi
+          node tools/release/node_modules/@vscode/vsce/vsce package "${args[@]}" --out "$vsix"
+          manifest="$(unzip -p "$vsix" extension.vsixmanifest)"
+          flagged="$(printf '%s' "$manifest" | grep -c 'Microsoft.VisualStudio.Code.PreRelease' || true)"
+          if { [ "$PRERELEASE" = "true" ] && [ "$flagged" -eq 0 ]; } || { [ "$PRERELEASE" != "true" ] && [ "$flagged" -ne 0 ]; }; then
+            echo "::error::The .vsix pre-release flag (${flagged} manifest property) does not match the channel from CHANGELOG.md (prerelease=${PRERELEASE}). Nothing is published."
+            exit 1
+          fi
+
+      - name: Upload release files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish to Marketplace and Open VSX
+    needs: [gate, package]
+    # Never on a dispatch (dry run): the job is skipped, so the environment and
+    # id-token are not even requested.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # id-token: write lets the registries verify this run's OIDC identity.
+    # contents: read is for the checkout of tools/release only. This job cannot
+    # write to the repository.
+    permissions:
+      contents: read
+      id-token: write
+    # The registries' trusted-publisher entries pin this environment name.
+    # Owner settings (not enforceable from this file): give the "marketplace"
+    # environment required reviewers, so a human approves each publish, and
+    # protect tags with a ruleset on "v*" so only maintainers can create them.
+    # With no rules set, the job runs without waiting and any tag publishes.
+    environment: marketplace
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
+      PRERELEASE: ${{ needs.gate.outputs.prerelease }}
+    outputs:
+      openvsx: ${{ steps.result.outputs.openvsx }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Only the pinned tool manifest and lockfile, nothing else.
+      - name: Check out publishing tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/release
+          sparse-checkout-cone-mode: false
+
+      - name: Download release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.x
+          package-manager-cache: false
+
+      # Exact versions come from the committed lockfile (vsce 4.1.1, ovsx 1.5.0).
+      # Install scripts are off: the only one in the tree is
+      # @vscode/vsce-sign's postinstall, which publishing does not need.
+      - name: Install publishing tools
+        run: npm ci --ignore-scripts --prefix tools/release
+
+      # --oidc exchanges this run's GitHub OIDC token for a 15-minute Marketplace
+      # credential. --skip-duplicate makes a re-run after a partial failure safe.
+      # The channel is already inside the .vsix; for the pre-release channel
+      # --pre-release makes vsce refuse a .vsix that was not packaged as
+      # pre-release (vsce 4.1.1, out/publish.js).
+      - name: Publish to VS Code Marketplace (trusted publishing)
+        run: |
+          args=(--oidc --packagePath "release/familiar-paste-${VERSION}.vsix" --skip-duplicate)
+          if [ "$PRERELEASE" = "true" ]; then args+=(--pre-release); fi
+          tools/release/node_modules/.bin/vsce publish "${args[@]}"
+
+      # No --pre-release here: ovsx ignores it for a built .vsix (ovsx 1.5.0,
+      # lib/publish.js) and reads the flag from the .vsix manifest.
+      # continue-on-error: a failure here is handled by the fallback and the
+      # result step below, so the GitHub Release is still created.
+      - name: Publish to Open VSX (trusted publishing)
+        id: ovsx_tp
+        continue-on-error: true
+        run: tools/release/node_modules/.bin/ovsx publish --trusted-publishing --skip-duplicate --packagePath "release/familiar-paste-${VERSION}.vsix"
+
+      # Open VSX needs a token for the very first publish of an extension.
+      # ovsx reads OVSX_PAT from the environment; it is set on this step only.
+      - name: Publish to Open VSX (token fallback)
+        id: ovsx_fb
+        if: steps.ovsx_tp.outcome == 'failure'
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -z "${OVSX_PAT:-}" ]; then
+            echo "Open VSX trusted publishing failed and OVSX_PAT is not set — skipping token fallback"
+            exit 0
+          fi
+          tools/release/node_modules/.bin/ovsx publish --skip-duplicate --packagePath "release/familiar-paste-${VERSION}.vsix"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
+      - name: Record Open VSX result
+        id: result
+        env:
+          TP_OUTCOME: ${{ steps.ovsx_tp.outcome }}
+          FALLBACK_PUBLISHED: ${{ steps.ovsx_fb.outputs.published }}
+        run: |
+          if [ "$TP_OUTCOME" = "success" ] || [ "$FALLBACK_PUBLISHED" = "true" ]; then
+            echo "openvsx=published" >> "$GITHUB_OUTPUT"
+          else
+            echo "openvsx=failed" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    name: Create GitHub Release
+    needs: [gate, publish]
+    # Never on a dispatch (dry run).
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The only job that can write to the repository. It runs no npm, npx or node.
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
+      PRERELEASE: ${{ needs.gate.outputs.prerelease }}
+      TITLE: ${{ needs.gate.outputs.title }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Download release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+
+      # No checkout: gh gets the repository from GH_REPO and needs no git data.
+      # Idempotent so that a re-run after an Open VSX failure does not fail here.
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "GitHub Release ${TAG} already exists — skipping"
+            exit 0
+          fi
+          args=()
+          if [ "$PRERELEASE" = "true" ]; then args+=(--prerelease); fi
+          gh release create "$TAG" "release/familiar-paste-${VERSION}.vsix" \
+            --verify-tag \
+            --title "$TITLE" \
+            --notes-file release/notes.md \
+            "${args[@]}"
+
+      # Without this, a failed Open VSX publish with no fallback token would
+      # leave the run green. The Marketplace publish and the Release are done by
+      # now. Re-running the publish job repeats only the missing step
+      # (--skip-duplicate) and then this job.
+      - name: Fail the run if Open VSX was not published
+        if: needs.publish.outputs.openvsx != 'published'
+        run: |
+          echo "::error::Open VSX was not published: trusted publishing failed and the OVSX_PAT fallback did not publish. Fix the Open VSX trusted publisher (or set OVSX_PAT for the first publish), then re-run the single job 'Publish to Marketplace and Open VSX', not the failed jobs and not all jobs."
+          exit 1

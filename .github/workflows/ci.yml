@@ -1,0 +1,84 @@
+# CI: runs on every push and pull request to main (and on demand).
+# On Ubuntu, macOS and Windows it installs dependencies from the lockfile, builds, runs the tests, then packages the
+# extension as a .vsix and uploads it as a 14-day artifact so a build can be inspected or side-loaded. It never publishes
+# anything.
+#
+# Secrets needed: none. The token is read-only (contents: read).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run per ref. A new push to a pull request cancels the stale run; runs on
+# main and manual runs are never cancelled.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test-and-package:
+    name: Test and package (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    # A hang guard, not a target: the tests take seconds, the installs most of the rest.
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        # Same shell on every OS, so the steps below are identical.
+        shell: bash
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tools/release/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      # vsce comes from the committed lockfile, not from an unpinned npx fetch.
+      # Install scripts are off (only @vscode/vsce-sign has one; packaging does
+      # not need it). It is run through node because .bin/vsce is a shim on Windows.
+      - name: Install packaging tool
+        run: npm ci --ignore-scripts --prefix tools/release
+
+      # test/smoke loads dist/extension.js, so build first.
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
+      # The README badges, images, disclaimer and display name, checked once against the live Marketplace and badge services.
+      - name: Release preflight
+        if: runner.os == 'Linux'
+        run: npm run preflight
+
+      - name: Package
+        run: node tools/release/node_modules/@vscode/vsce/vsce package --out "familiar-paste-${{ github.sha }}-${{ matrix.os }}.vsix"
+
+      - name: Upload .vsix
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: familiar-paste-${{ matrix.os }}
+          path: familiar-paste-${{ github.sha }}-${{ matrix.os }}.vsix
+          if-no-files-found: error
+          retention-days: 14

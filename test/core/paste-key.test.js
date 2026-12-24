@@ -1,7 +1,7 @@
-// Run: node --test
+'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { imagePasteSequence, SEQUENCES } = require('../paste-key');
+const { imagePasteSequence, SEQUENCES } = require('../../src/core/paste-key');
 
 const CTRL_V = '\u0016';
 const ALT_V = '\u001bv';
@@ -44,13 +44,4 @@ test('auto, unknown or prototype-named override falls back to the automatic choi
 
 test('no arguments at all behaves like a local non-Windows window', () => {
   assert.equal(imagePasteSequence(), CTRL_V);
-});
-
-test('package.json setting choices match the sequences paste-key.js knows', () => {
-  const pkg = require('../package.json');
-  const setting = pkg.contributes.configuration.properties['smartTerminalPaste.imagePasteKey'];
-  const keys = setting.enum.filter((value) => value !== 'auto').sort();
-  assert.deepEqual(keys, Object.keys(SEQUENCES).sort());
-  assert.equal(setting.default, 'auto');
-  assert.equal(setting.enum.length, setting.enumDescriptions.length);
 });

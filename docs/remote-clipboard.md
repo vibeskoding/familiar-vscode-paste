@@ -1,6 +1,6 @@
 # Remote clipboard bridge (clipbridge)
 
-This setup makes image paste and selection copy work when your terminal program runs on a **remote host over SSH**. The example program is Claude Code; the target is VS Code Remote-SSH.
+This setup makes image paste and selection copy work when your terminal program runs on a **remote host over SSH**. The example program is Claude Code; the target is Visual Studio Code with Remote-SSH.
 
 **Paste a screenshot from your machine:**
 - Without the bridge: Ctrl+V hangs on "Pasting..." or says "No image found".
@@ -10,7 +10,7 @@ This setup makes image paste and selection copy work when your terminal program 
 - Without the bridge: nothing reaches your clipboard.
 - With the bridge: the text is on your clipboard.
 
-The VS Code extension in this repo handles the keyboard side (one Ctrl+V for text and images). `bridge/` handles the server side.
+[Familiar Paste](../README.md), the extension in this repository, handles the keyboard side (one Ctrl+V for text and images). `bridge/` handles the server side.
 
 ## The problem
 
@@ -24,17 +24,23 @@ Over SSH those tools run on the **server**, so:
 
 ## How it works
 
+The server is the host that runs Claude Code; the client is your machine. The `xclip`, `wl-paste` and `wl-copy` shims in `~/.local/bin` ask `clip-route` whether you are on the client right now.
+
+```mermaid
+flowchart LR
+  subgraph Server
+    app[App] --> shim[Shims]
+    shim --> route{On client?}
+    route -->|No| real[Real tool]
+    route -->|Yes| send[clipbridge-ssh]
+  end
+  subgraph Client
+    serve[clipbridge-serve] --> clip[Your clipboard]
+  end
+  send -->|SSH, dedicated key| serve
 ```
- server (runs Claude Code)                          your machine (client)
- ─────────────────────────                          ─────────────────────
- app ─► xclip / wl-paste / wl-copy  (shims in ~/.local/bin)
-          │  clip-route: is the user on the client right now?
-          ├─ no  ─► real /usr/bin tool (server's clipboard)
-          └─ yes ─► clipbridge-ssh ── ssh, dedicated key ──► clipbridge-serve (forced command)
-                     "targets clipboard"                     validates the request, then runs
-                     "get clipboard image/png"               xclip / wl-paste / wl-copy on
-                     "set clipboard"  (+stdin)               your desktop session
-```
+
+`clipbridge-serve` is the forced command on your machine. It validates each request, then runs `xclip`, `wl-paste` or `wl-copy` on your desktop session.
 
 `clip-route` rules:
 
@@ -93,8 +99,8 @@ Every route you connect through needs its own `--client-ip`, for example Tailsca
 ### 3. Server
 
 ```sh
-git clone https://github.com/ifundeasy/vscode-smart-terminal-paste.git
-cd vscode-smart-terminal-paste
+git clone https://github.com/vibeskoding/familiar-vscode-paste.git
+cd familiar-vscode-paste
 sh bridge/install.sh --host my-laptop --client-ip 100.64.0.2 --setup-client
 ```
 
@@ -125,7 +131,7 @@ Use this if your sessions are started by something running under the server's de
 
 ### 5. VS Code on your machine (optional but recommended)
 
-Install the extension from this repo (see the [README](../README.md)), so one **Ctrl+V** pastes text *and* images.
+Install [Familiar Paste](../README.md), so one **Ctrl+V** pastes text *and* images.
 
 For copying with a normal terminal selection, also set this in your VS Code user settings:
 
@@ -163,14 +169,14 @@ In Claude Code:
 
 ## Security notes
 
-- **What the server can do on your machine:** list, read and replace your clipboard, and nothing else.
-  - The dedicated key only runs `clipbridge-serve` (`restrict,command=`), and only from the server's address (`from=`).
+- **What the dedicated key can do on your machine:** list, read and replace your clipboard, and nothing else.
+  - The dedicated key only runs `clipbridge-serve` (`restrict,command=`), and only from the server's address (`from=`). `install.sh --setup-client` always sets that address; with `install-client.sh` you must pass `--from`, otherwise the key works from any address.
   - A compromised server cannot get a shell, forward ports or read files through it.
 - **When:** whenever the server can reach your machine. The key does not know about `clip-route`. The routing rules only decide which clipboard legitimate programs use, they don't limit the key.
-  - If the server ever becomes untrusted, remove the `clipbridge-serve` line from `~/.ssh/authorized_keys` on your machine, or run `bridge/uninstall.sh --client` from the server.
-- `--setup-client` needs your normal SSH access to your machine once. If you never want the server to hold such access, use `install-client.sh` on your machine instead.
+  - If the server ever becomes untrusted, act on **your machine**, not from the server: run `sh bridge/install-client.sh --uninstall` there, then end the SSH connections the server still has open to it (for example by restarting your machine). Removing the key does not close a connection that is already open.
+- **`--setup-client` needs normal, passwordless SSH from the server to your machine once.** That access is not limited to the clipboard: while it exists, a compromised server can get a shell on your machine with it. Remove it after the setup if you do not need it, or never grant it and use `install-client.sh` on your machine instead.
 - **Rule 2 is off by default.** When on, any process of your user on the server that has the desktop environment can use your clipboard while the server's desktop is idle and your machine is connected.
-- Nothing is stored. Clipboard data only flows through the SSH channel when a tool is called.
+- Nothing is kept. Clipboard data only flows through the SSH channel when a tool is called; a `set` request is held in a temporary file on your machine that is deleted when the request ends.
 
 ## Uninstall
 
@@ -181,6 +187,6 @@ sh bridge/uninstall.sh --client --purge   # on the server
 What this does:
 - `--client` removes `clipbridge-serve` and the key's `authorized_keys` line from your machine, over your normal SSH.
 - `--purge` also deletes the dedicated key, the config and the control sockets.
-- Only files carrying the clipbridge marker are removed.
+- Only files carrying the clipbridge marker are removed from `~/.local/bin` on the server.
 
 To remove the client side by hand on your machine, run `sh bridge/install-client.sh --uninstall`.

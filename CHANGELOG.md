@@ -1,29 +1,42 @@
 # Changelog
 
-## 0.3.0
+All notable changes to Familiar Paste are documented in this file.
 
-Adds **macOS and Windows** support to the extension (untested on real machines so far); Linux behaves as before.
+The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-- The paste key is Ctrl+V on Linux and Windows and **Cmd+V on macOS**. The keybinding no longer requires `isLinux`.
-- With no text in the clipboard, the extension sends the program's image-paste key, chosen by where the program runs: Ctrl+V on Linux and macOS and in remote windows, and **Alt+V in a local window on Windows**. That matches Claude Code's image-paste keys.
-- New setting `smartTerminalPaste.imagePasteKey` (`auto` | `ctrl+v` | `alt+v`) forces one key.
-- Unit tests for the key choice: `node --test`.
-- macOS and Windows are covered by unit tests only, not yet by tests on real machines.
-- The clipboard bridge is unchanged and still needs Linux on both ends.
+## [Unreleased]
 
-## 0.2.0
+## [0.1.0] - 2026-12-25
 
-Security hardening of the bridge. **The setup changed**: re-run `bridge/install.sh` with `--setup-client`, or run `install-client.sh` on your machine.
+The first release of Familiar Paste (`vibeskoding.familiar-paste`). It is Smart Terminal Paste under a new name and publisher; what the paste key does is unchanged.
 
-- The server now reaches your machine with a **dedicated key** (`~/.ssh/clipbridge_ed25519`). On your machine that key is locked to the new forced command `clipbridge-serve` (`restrict,command=...,from=...`), which accepts only `ping`, `targets`, `get` and `set` on the clipboard/primary selection. In 0.1.0 the bridge used your normal SSH identity, so a compromised server could run any command on your machine.
-- The shims send those fixed requests instead of command lines.
-- `install.sh --setup-client` sets up your machine over SSH. `install-client.sh` does it by hand on your machine. `uninstall.sh --client` removes it again.
-- The installer verifies that the dedicated key **cannot** run other commands, and it closes control connections left by 0.1.0.
-- **Rule 2 (desktop-idle routing) is now opt-in** (`--desktop-rule`). While it is on, any process of the user on the server that has the desktop environment can use your clipboard.
+### Changed: action needed if you used Smart Terminal Paste
 
-## 0.1.0
+- Uninstall `ifundeasy.smart-terminal-paste`: with both installed, both bind the paste key.
+- Rename `smartTerminalPaste.imagePasteKey` to `familiarPaste.imagePasteKey` and `smartTerminalPaste.autoConfigure` to `familiarPaste.autoConfigure`. Values and defaults are the same; old settings are not migrated.
+- The command is now `familiarPaste.paste` (**Familiar Paste: Paste**). Rebind any key you had bound to the old command.
+- Visual Studio Code 1.94 or newer is required (was 1.80).
 
-- First release.
-- Ctrl+V in the terminal pastes text, or sends Ctrl+V when the clipboard holds no text, e.g. an image.
-- Adds the command to `terminal.integrated.commandsToSkipShell` automatically; opt out with `smartTerminalPaste.autoConfigure`.
-- `bridge/`: a server-side clipboard bridge that makes image paste and selection copy work over SSH. It has `xclip` / `wl-paste` / `wl-copy` shims, an installer and an uninstaller; the tutorial is `docs/remote-clipboard.md`.
+Steps: [Move from Smart Terminal Paste](https://github.com/vibeskoding/familiar-vscode-paste/blob/main/docs/guide.md#move-from-smart-terminal-paste).
+
+### Added
+
+- An icon.
+- Works in Restricted Mode: the extension runs nothing from the workspace folder.
+- With `familiarPaste.autoConfigure` on, the old `smartTerminalPaste.paste` entry is removed from `terminal.integrated.commandsToSkipShell` once the old extension is no longer installed or is disabled.
+
+### Unchanged
+
+- The clipboard bridge behaves as before, and an installed bridge keeps working.
+- macOS and Windows are covered by unit tests only, not yet by a person on a real machine.
+
+## Before Familiar Paste
+
+Smart Terminal Paste (`ifundeasy.smart-terminal-paste`) shipped versions 0.1.0 to 0.3.0:
+
+- One Ctrl+V in the terminal for text and images, and automatic setup of `terminal.integrated.commandsToSkipShell`.
+- macOS (Cmd+V) and Windows (Alt+V as the image-paste key) support, and the setting to force the image-paste key.
+- A clipboard bridge for SSH, later hardened with a dedicated key locked to a forced command, and desktop-idle routing made opt-in. If you set up the bridge with 0.1.0, run its installer again.
+
+[Unreleased]: https://github.com/vibeskoding/familiar-vscode-paste/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/vibeskoding/familiar-vscode-paste/releases/tag/v0.1.0
