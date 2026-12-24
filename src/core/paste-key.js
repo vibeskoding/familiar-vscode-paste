@@ -1,3 +1,4 @@
+'use strict';
 // Which keystroke makes the program in the terminal paste an image.
 //
 // Claude Code binds image paste to Ctrl+V on Linux and macOS, and to Alt+V on Windows
@@ -6,7 +7,7 @@
 //   - remote window (Remote-SSH, WSL, dev container): the program runs on the remote,
 //     which is Linux in practice, so Ctrl+V;
 //   - local window: the program runs on this machine, so Alt+V on Windows, else Ctrl+V.
-// The setting smartTerminalPaste.imagePasteKey overrides the automatic choice.
+// The setting familiarPaste.imagePasteKey overrides the automatic choice.
 
 const SEQUENCES = Object.freeze({
   'ctrl+v': '\u0016',

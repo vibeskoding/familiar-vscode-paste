@@ -1,63 +1,91 @@
 {
-  "name": "smart-terminal-paste",
-  "displayName": "Smart Terminal Paste",
-  "description": "One paste key for the integrated terminal on Linux, macOS and Windows: pastes text, or sends the program's image-paste key when the clipboard holds an image (e.g. Claude Code image paste).",
-  "version": "0.3.0",
-  "publisher": "ifundeasy",
+  "name": "familiar-paste",
+  "displayName": "Familiar Paste",
+  "description": "One paste key for the integrated terminal on Linux, macOS and Windows: pastes text, or sends the program's image-paste key when the clipboard holds an image. Works with Claude Code. Unofficial, no telemetry.",
+  "version": "0.1.0",
+  "publisher": "vibeskoding",
   "license": "MIT",
+  "private": true,
+  "author": {
+    "name": "Vibeskoding",
+    "url": "https://vibeskoding.com"
+  },
+  "homepage": "https://vibeskoding.com",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ifundeasy/vscode-smart-terminal-paste.git"
+    "url": "https://github.com/vibeskoding/familiar-vscode-paste.git"
   },
   "bugs": {
-    "url": "https://github.com/ifundeasy/vscode-smart-terminal-paste/issues"
+    "url": "https://github.com/vibeskoding/familiar-vscode-paste/issues"
   },
-  "homepage": "https://github.com/ifundeasy/vscode-smart-terminal-paste#readme",
+  "qna": "marketplace",
+  "pricing": "Free",
+  "sponsor": {
+    "url": "https://github.com/sponsors/ifundeasy"
+  },
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#0F1226",
+    "theme": "dark"
+  },
   "engines": {
-    "vscode": "^1.80.0"
+    "vscode": "^1.94.0"
   },
   "categories": [
     "Other"
   ],
   "keywords": [
     "terminal",
+    "integrated terminal",
     "paste",
+    "paste image",
+    "image paste",
     "clipboard",
-    "image",
+    "screenshot",
+    "keybinding",
     "claude code",
-    "remote ssh"
+    "remote ssh",
+    "wsl",
+    "remote development",
+    "productivity"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    }
+  },
   "extensionKind": [
     "ui"
   ],
-  "main": "./extension.js",
+  "main": "./dist/extension.js",
   "activationEvents": [
     "onStartupFinished"
   ],
   "contributes": {
     "commands": [
       {
-        "command": "smartTerminalPaste.paste",
-        "title": "Smart Terminal Paste: Paste"
+        "command": "familiarPaste.paste",
+        "title": "Paste",
+        "category": "Familiar Paste"
       }
     ],
     "keybindings": [
       {
-        "command": "smartTerminalPaste.paste",
+        "command": "familiarPaste.paste",
         "key": "ctrl+v",
         "mac": "cmd+v",
         "when": "terminalFocus"
       }
     ],
     "configuration": {
-      "title": "Smart Terminal Paste",
+      "title": "Familiar Paste",
       "properties": {
-        "smartTerminalPaste.autoConfigure": {
+        "familiarPaste.autoConfigure": {
           "type": "boolean",
           "default": true,
-          "description": "On startup, add smartTerminalPaste.paste to terminal.integrated.commandsToSkipShell (user settings) so Ctrl+V reaches this extension instead of the shell."
+          "description": "On startup, add familiarPaste.paste to terminal.integrated.commandsToSkipShell (user settings) so the paste key reaches this extension instead of the shell."
         },
-        "smartTerminalPaste.imagePasteKey": {
+        "familiarPaste.imagePasteKey": {
           "type": "string",
           "enum": [
             "auto",
@@ -74,5 +102,15 @@
         }
       }
     }
+  },
+  "scripts": {
+    "build": "node esbuild.js --production",
+    "vscode:prepublish": "npm run build",
+    "test": "node --test \"test/**/*.test.js\"",
+    "package": "npx --yes @vscode/vsce@4.1.1 package",
+    "preflight": "node tools/release/preflight.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

@@ -1,3 +1,21 @@
+# Dependencies and build output
+node_modules
 dist/
 *.vsix
-node_modules/
+
+# Local scratch and deleted files (never committed)
+.cache/
+trash/
+
+# Local Claude Code settings and agent memory (any folder)
+**/.claude/settings.local.json
+**/.claude/agent-memory/
+
+# Secrets and OS noise
+.env
+.env.*
+.DS_Store
+Thumbs.db
+
+# VS Code build downloaded by the end-to-end tests
+.vscode-test/

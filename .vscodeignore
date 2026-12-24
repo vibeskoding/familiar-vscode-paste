@@ -1,0 +1,9 @@
+# Ship only what runs: the bundle, the icon, manifest, README, CHANGELOG, LICENSE, NOTICE.
+**
+!dist/extension.js
+!media/icon.png
+!package.json
+!README.md
+!CHANGELOG.md
+!LICENSE
+!NOTICE.md
